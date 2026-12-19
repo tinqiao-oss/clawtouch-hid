@@ -303,13 +303,12 @@ CircuitPython 上,因为它在 import 时就依赖板上的 `usb_hid` / `usb_cdc
 
 ## 开源路线图、参与贡献与许可
 
-固件、线协议、MCP server 与技能模板全部 MIT 开源。
+固件、线协议与 MCP server 全部 MIT 开源。
 
 | 组件                                              | 状态                  |
 |---------------------------------------------------|-----------------------|
 | **clawtouch-hid** (本仓库:固件 + 协议)           | ✅ 已发布             |
 | **[clawtouch-mcp](https://github.com/tinqiao-oss/clawtouch-mcp)** (MCP server) | ✅ 已发布 |
-| **[clawtouch-skills](https://github.com/tinqiao-oss/clawtouch-skills)** (给 LLM agent 用的 markdown skill 文件) | ✅ 已发布 |
 | **clawtouch-bridge-sdk** (Python + Node HID SDK)  | 🔵 规划中             |
 
 ### 参与贡献
@@ -319,7 +318,7 @@ CircuitPython 上,因为它在 import 时就依赖板上的 `usb_hid` / `usb_cdc
 
 **不接受**的 PR:agent 循环逻辑或应用层功能(故意排除在范围外 ——
 固件只把帧翻译成 HID 报告)、破坏 v1.0 兼容性的协议改动、应用专属
-适配器(特定应用的操作经验请以 Markdown 形式贡献到 [clawtouch-skills](https://github.com/tinqiao-oss/clawtouch-skills))。
+适配器。
 
 ### License
 

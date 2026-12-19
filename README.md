@@ -354,13 +354,12 @@ import time, so it cannot be run on a normal Python interpreter directly
 
 ## Open source roadmap, contributing & license
 
-The firmware, wire protocol, MCP server and skill templates are all MIT-licensed.
+The firmware, wire protocol and MCP server are all MIT-licensed.
 
 | Component                                              | Status                   |
 |--------------------------------------------------------|--------------------------|
 | **clawtouch-hid** (this repo: firmware + protocol)     | ✅ Released              |
 | **[clawtouch-mcp](https://github.com/tinqiao-oss/clawtouch-mcp)** (MCP server) | ✅ Released |
-| **[clawtouch-skills](https://github.com/tinqiao-oss/clawtouch-skills)** (markdown skill files for LLM agents) | ✅ Released |
 | **clawtouch-bridge-sdk** (Python + Node HID SDK)       | 🔵 Future                |
 
 ### Contributing
@@ -372,8 +371,7 @@ English translations, hardware compatibility reports.
 We're _not_ taking PRs for: agent-loop logic or application-level
 features (intentionally out of scope — firmware translates frames to
 HID reports, nothing else), protocol changes that break v1.0
-compatibility, or application-specific adapters (app-specific know-how belongs in
-[clawtouch-skills](https://github.com/tinqiao-oss/clawtouch-skills) as Markdown).
+compatibility, or application-specific adapters.
 
 ### License
 
