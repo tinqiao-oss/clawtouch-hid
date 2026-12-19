@@ -120,7 +120,7 @@ USB HID 驱动另一台目标机) 是同一块硬件解锁的**附加**能力, �
 * `csum` = 前面所有字节累加和 & 0xFF
 * payload 最大 1024 字节
 
-定义了 15 个命令码:`PING/PONG`、`MOUSE_MOVE/CLICK/SCROLL/BUTTON_DOWN/BUTTON_UP`、
+定义了 16 个命令码:`PING/PONG`、`MOUSE_MOVE/CLICK/SCROLL/BUTTON_DOWN/BUTTON_UP/MOVE_ABS`、
 `KEY_PRESS/RELEASE/TYPE_STRING/COMBO`、`STATUS_REQUEST/RESPONSE`,
 外加 `ACK` 和 `ERROR`。完整字节级布局见
 [docs/protocol-v1.zh-CN.md](https://github.com/tinqiao-oss/clawtouch-hid/blob/master/docs/protocol-v1.zh-CN.md)。
@@ -165,7 +165,7 @@ $ python
 <CommandType.ACK: 0xFE>              # Pico 已把 'Hello' 作为 HID 报告打出 ✓
 ```
 
-完整的帧格式和 15 个命令码见
+完整的帧格式和 16 个命令码见
 [docs/protocol-v1.zh-CN.md](https://github.com/tinqiao-oss/clawtouch-hid/blob/master/docs/protocol-v1.zh-CN.md); 可运行的
 冒烟示例在 [`examples/ping_test.py`](https://github.com/tinqiao-oss/clawtouch-hid/blob/master/examples/ping_test.py)。
 

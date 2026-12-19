@@ -11,6 +11,11 @@ separately on each release.
 
 ## [Unreleased]
 
+### Docs — command code count
+
+The READMEs still said fifteen command codes; with `MOUSE_MOVE_ABS` (1.2.0)
+there are sixteen.
+
 ## [1.2.0] — 2026-11-14 — Absolute pointer (`MOUSE_MOVE_ABS`, firmware 1.2.0) · docs & packaging hygiene
 
 ### Added — absolute pointer (`MOUSE_MOVE_ABS`, `0x15`; firmware 1.2.0, module 1.2.0)
@@ -501,4 +506,5 @@ in 1.1.1 — see the entry at the top of this file.)
 
 [Unreleased]: https://github.com/tinqiao-oss/clawtouch-hid/compare/v1.2.0...HEAD
 [1.2.0]: https://github.com/tinqiao-oss/clawtouch-hid/compare/v1.1.1...v1.2.0
+[1.1.2]: https://github.com/tinqiao-oss/clawtouch-hid/releases/tag/v1.1.1
 [1.1.1]: https://github.com/tinqiao-oss/clawtouch-hid/releases/tag/v1.1.1
