@@ -135,7 +135,7 @@ either way; this repository targets the hardware-level open source path.
 * `csum` is the low byte of the sum of all preceding bytes.
 * Maximum payload length is 1024 bytes.
 
-Fifteen command codes are defined: `PING/PONG`, `MOUSE_MOVE/CLICK/SCROLL/BUTTON_DOWN/BUTTON_UP`,
+Sixteen command codes are defined: `PING/PONG`, `MOUSE_MOVE/CLICK/SCROLL/BUTTON_DOWN/BUTTON_UP/MOVE_ABS`,
 `KEY_PRESS/RELEASE/TYPE_STRING/COMBO`, `STATUS_REQUEST/RESPONSE`, plus
 `ACK` and `ERROR`. Full byte-level layout in [docs/protocol-v1.md](https://github.com/tinqiao-oss/clawtouch-hid/blob/master/docs/protocol-v1.md).
 
@@ -182,7 +182,7 @@ $ python
 <CommandType.ACK: 0xFE>              # Pico typed 'Hello' as HID reports ✓
 ```
 
-The full frame format and all 15 command opcodes are in
+The full frame format and all 16 command opcodes are in
 [docs/protocol-v1.md](https://github.com/tinqiao-oss/clawtouch-hid/blob/master/docs/protocol-v1.md); a runnable smoke test
 lives in [`examples/ping_test.py`](https://github.com/tinqiao-oss/clawtouch-hid/blob/master/examples/ping_test.py).
 
