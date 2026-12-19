@@ -11,6 +11,12 @@ separately on each release.
 
 ## [Unreleased]
 
+### Docs — `clawtouch-skills` retired
+
+The companion repo `clawtouch-skills` was archived on 2026-11-15 and is no
+longer maintained; the README's component table and contribution notes no
+longer point to it.
+
 ### Docs — command code count
 
 The READMEs still said fifteen command codes; with `MOUSE_MOVE_ABS` (1.2.0)
