@@ -110,8 +110,8 @@ After unplugging and replugging:
 1. **LED blink:** the onboard LED should blink once per second.
    Solid-on or off both mean the firmware did not start.
 2. **COM ports:** two new serial ports appear (one console + one
-   data). On Windows check Device Manager; on macOS / Linux they
-   appear as `/dev/tty.usbmodem*` or `/dev/ttyACM*`.
+   data). On Windows check Device Manager; they appear as
+   `/dev/cu.usbmodem*` on macOS and `/dev/ttyACM*` on Linux.
 3. **PING:** run [`examples/ping_test.py`](../examples/ping_test.py)
    pointed at the **data** port. You should see `PONG received`.
 4. **`CIRCUITPY` drive:** with this (development) firmware the `CIRCUITPY`
@@ -183,8 +183,7 @@ onto the `CIRCUITPY` drive **renamed to `boot.py`** (overwriting the dev
 `boot.py`), then eject and replug:
 
 ```bash
-# from the CIRCUITPY drive root
-cp boot_production.py boot.py   # or copy + rename in your file manager
+cp firmware/boot_production.py "$PICO/boot.py"   # or copy + rename in your file manager
 ```
 
 > CircuitPython only runs the file literally named `boot.py`, so

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # SPDX-FileCopyrightText: 2026 Beijing Tinqiao Technology Co., Ltd.
-"""ClawTouch HID v1.1 wire protocol — host-side definitions.
+"""ClawTouch HID v1.2 wire protocol — host-side definitions.
 
 Public surface re-exported from :mod:`clawtouch_hid_protocol.protocol`.
 """

@@ -23,7 +23,7 @@ host process** (e.g. `clawtouch-mcp`).
 Only the **latest 1.x firmware + 1.x protocol module** receive
 security fixes. The wire protocol v1.0 baseline is frozen
 (2026-03-15) — any subsequent revisions (v1.1 added drag opcodes
-2026-05-28, future v1.2+ will follow the same pattern) only add new
+2026-05-28, v1.2 the absolute pointer 2026-11-14) only add new
 opcodes inside the existing frame envelope. v1.0 opcodes never get
 renumbered; old hosts keep working against newer firmware.
 
@@ -34,7 +34,8 @@ clawtouch-hid`.
 
 Please include:
 
-- Firmware version (printed at boot on the CDC console channel).
+- Firmware version (`device.status` in `clawtouch-mcp` shows it; boards
+  with a console also print it at boot).
 - Protocol-module version (`pip show clawtouch-hid-protocol`).
 - A minimal reproduction (byte sequence + expected vs actual
   behavior).
@@ -52,10 +53,10 @@ We'll aim to acknowledge promptly.
   Claude / OpenClaw / Hermes agent uses the HID device to do something
   the user didn't intend, that's an agent / prompt issue, not a
   firmware bug — so it is out of scope for *this* vulnerability-
-  reporting policy. It is still a real deployment risk: see the
-  **Safety** section in this repo's [README](README.md) and
-  the fuller disclosure + operator mitigations in the
-  [`clawtouch-mcp` README](https://github.com/tinqiao-oss/clawtouch-mcp/blob/master/README.md).
+  reporting policy. It is still a real deployment risk: see
+  [Safety and acceptable use](docs/safety.md), and the fuller
+  disclosure + operator mitigations in
+  [`clawtouch-mcp`](https://github.com/tinqiao-oss/clawtouch-mcp/blob/master/docs/safety.md).
 
 ## Disclosure
 

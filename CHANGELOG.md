@@ -36,6 +36,25 @@ On a Pico 2, overwriting `code.py` is the whole upgrade from 1.2.0.
   Pico 2. The host sees the keyboard, the two mice and the data port, nothing
   else.
 
+### Docs — a shorter README
+
+The READMEs (English and Chinese) now cover what is in the repository, the
+hardware, a first session from Python, the protocol in brief and the key safety
+points. The safety, scope and acceptable-use text moved, word for word, to
+[docs/safety.md](docs/safety.md). The Python sample prints the reply's name: on
+Python 3.11 and later the old one printed `2`, not `CommandType.PONG`.
+
+### Docs — corrections after checking every page against the code
+
+- "Suitable for" said the target machine could stay clean. The program that
+  sends the board its commands runs on the target machine, because commands and
+  input share one USB cable.
+- Flash guide: the command for the production `boot.py` looked for the file in
+  the wrong place, and the ports to use on macOS are `/dev/cu.usbmodem*`.
+- The package description, its docstrings and SECURITY.md say protocol v1.2,
+  the version since 1.2.0. The Chinese protocol page gained the `MOUSE_MOVE`
+  magnitude section that the English one has.
+
 ### Added — ESP32-S3 / S2 boards
 
 - `boot.py` leaves out the REPL console on ESP32-S3 / S2. These chips have
@@ -50,9 +69,11 @@ On a Pico 2, overwriting `code.py` is the whole upgrade from 1.2.0.
   flashing with esptool, one serial port instead of two, no automatic
   detection. The classic ESP32 and the C3 / C6 cannot act as a USB keyboard.
 - Checked on a YD-ESP32-S3 N16R8 (CircuitPython 10.3.2, Windows 11): the USB
-  interfaces, `PING`, `STATUS`, the error answers, release reports, the
-  locked-down file and getting the drive back. Pointer movement, clicks and
-  typing have not been checked there yet. No ESP32-S2 has been tried.
+  interfaces, `PING`, `STATUS`, the error answers, the locked-down file,
+  getting the drive back, and real input: absolute and relative moves, the
+  three mouse buttons, double click, wheel, drag, every printable ASCII
+  character, function keys, key combinations, holding and releasing keys. No
+  ESP32-S2 has been tried.
 
 ### Fixed — docs: getting the drive back on a locked-down board
 
