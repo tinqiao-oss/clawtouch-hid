@@ -108,6 +108,16 @@ CircuitPython 的板子编号。
   1.2 的绝对指针**不**用这一位 —— 旧固件忽略它, 永远没法安全启用; 见下面的
   `MOUSE_MOVE_ABS`.
 
+**MOUSE_MOVE 的幅度:**
+
+- 线上的 `x` / `y` 是有符号 int16 (−32768..32767), 而一份 USB HID Boot
+  Mouse 报告**每个轴只装得下一个有符号 int8** (−127..127). 固件把 int16
+  delta 原样交给 Adafruit HID 的 `Mouse.move()`, 由它把 `|delta| > 127`
+  **拆成连续多份报告**, 所以大位移会完整送达, 只是分几份发. 固件**不**截断:
+  大位移是正常情况 (host 端收敛循环跨屏的第一步经常超过 127 像素). host 可以
+  发 int16 范围内的任何 delta; 超出范围的值由 host 端编码器拒绝
+  (`struct.error`), 不会上线.
+
 **MOUSE_CLICK button:**
 
 - `0x01` = LEFT, `0x02` = RIGHT, `0x04` = MIDDLE

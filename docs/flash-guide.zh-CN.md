@@ -98,7 +98,7 @@ CIRCUITPY/
 
 1. **LED 闪烁:** 板载 LED 每秒闪一次。一直亮或一直灭都说明固件没跑起来。
 2. **COM 端口:** 多出两个串口(一个 console + 一个 data)。Windows 在
-   设备管理器里看,macOS/Linux 看 `/dev/tty.usbmodem*` 或 `/dev/ttyACM*`。
+   设备管理器里看,macOS 看 `/dev/cu.usbmodem*`,Linux 看 `/dev/ttyACM*`。
 3. **PING 测试:** 跑 [`examples/ping_test.py`](../examples/ping_test.py),
    对准 **data** 端口。应该看到 `PONG received`。
 4. **`CIRCUITPY` 盘:** 这份(开发版)固件会一直露出这个 U 盘, 是有意的, 方便直接

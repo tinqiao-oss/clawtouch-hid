@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: MIT
 # SPDX-FileCopyrightText: 2026 Beijing Tinqiao Technology Co., Ltd.
-"""ClawTouch HID wire protocol v1.1.
+"""ClawTouch HID wire protocol v1.2.
 
 v1.0 baseline frozen on 2026-03-15. v1.1 (2026-05-28) adds two opcodes for
 independent mouse button press/release — required for drag gestures and
-Anthropic Computer Use compatibility. All v1.0 opcodes are byte-for-byte
-stable forever; v1.1 is additive only.
+Anthropic Computer Use compatibility. v1.2 (2026-11-14) adds MOUSE_MOVE_ABS.
+All v1.0 opcodes are byte-for-byte stable forever; later versions are
+additive only.
 
 Binary frame layout, little-endian:
 
