@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Beijing Tinqiao Technology Co., Ltd.
 """USB descriptor setup for the ClawTouch HID firmware — PRODUCTION variant.
 
-Runs once at boot on the Pico 2. Locks the device down to ONLY the two
+Runs once at boot. Locks the device down to ONLY the two
 interfaces ClawTouch needs on a deployed unit:
   * HID keyboard + HID mouse
   * CDC data (the protocol command channel `code.py` reads)
@@ -11,30 +11,35 @@ Compared to the development boot.py this DISABLES:
   * the CircuitPython ``CIRCUITPY`` USB mass-storage drive
     (``storage.disable_usb_drive()``) — so the controlled host sees no
     removable drive (avoids USB-storage policies / scans / audit entries),
-  * the CDC REPL console (``usb_cdc.enable(console=False)``).
+  * the CDC REPL console (``usb_cdc.enable(console=False)``),
+  * the USB MIDI port CircuitPython turns on by default where it has
+    endpoints to spare, as on the Pico 2 (``usb_midi.disable()``).
 
 Use this on deployed / B2B devices so the target host's HID-input side
 stays clean — it sees a standard USB keyboard + mouse and a single data
 serial port, nothing else.
 
 Trade-off: once this is active the firmware is no longer editable over USB
-and the REPL is gone. To change the firmware again, re-enter BOOTSEL and
-re-flash CircuitPython, which restores the editable CIRCUITPY drive.
+and the REPL is gone. To change the firmware again, start the board in safe
+mode, which skips this file; a new CircuitPython ``.uf2`` does not remove it.
 
 CircuitPython only runs the file literally named ``boot.py``: copy this
 file onto the board RENAMED to ``boot.py`` (overwriting the dev boot.py).
 See docs/flash-guide.md → "Production (locked-down) firmware".
 
 Framework: CircuitPython 10.x
-Hardware:  Raspberry Pi Pico 2 (RP2350)
+Hardware:  Raspberry Pi Pico 2 (RP2350); ESP32-S3 / S2 boards
 """
 
 import storage
 import usb_hid
 import usb_cdc
+import usb_midi
 
 # Hide the CIRCUITPY mass-storage drive from the host.
 storage.disable_usb_drive()
+
+usb_midi.disable()
 
 # Absolute pointer (firmware 1.2+, MOUSE_MOVE_ABS 0x15). A second mouse
 # whose X/Y are absolute positions 0..32767 across the screen area the OS

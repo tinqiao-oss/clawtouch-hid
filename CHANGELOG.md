@@ -11,6 +11,58 @@ separately on each release.
 
 ## [Unreleased]
 
+### Fixed — stray bytes on the data port stopped the firmware (firmware 1.2.1)
+
+One stray byte ahead of a command was enough: the main loop ended with a
+`TypeError` and the board did nothing more until it was replugged. Typing into
+a serial terminal opened on the data port does it, and so does a program that
+probes serial ports with `AT` commands. Every firmware from 1.0.2 (2026-05-26)
+to 1.2.0 has the bug, on every board.
+
+The frame resync called `bytearray.find()` with a number and deleted slices.
+CPython accepts both and CircuitPython neither, so the tests passed. They now
+run the main loop on a `bytearray` as strict as the board's.
+
+On a Pico 2, overwriting `code.py` is the whole upgrade from 1.2.0.
+
+### Fixed — smaller things in firmware 1.2.1
+
+- `KEY_TYPE_STRING` text that does not decode as UTF-8 is answered with
+  `INVALID_PAYLOAD`, as the protocol says. It was `EXECUTION_TIMEOUT`, which
+  tells a host to retry.
+- The panic stop (`KEY_RELEASE` with two zeros) lets go of the mouse even when
+  the keyboard report cannot be sent.
+- `boot_production.py` also turns off the MIDI port that CircuitPython gives a
+  Pico 2. The host sees the keyboard, the two mice and the data port, nothing
+  else.
+
+### Added — ESP32-S3 / S2 boards
+
+- `boot.py` leaves out the REPL console on ESP32-S3 / S2. These chips have
+  four USB IN endpoints to give out and the full set takes six, so
+  CircuitPython went into safe mode (`USB_TOO_MANY_ENDPOINTS`) and `code.py`
+  never ran. The keyboard, both mice, the data port and the `CIRCUITPY` drive
+  are all still there. `boot_production.py` already fit. Nothing changes on a
+  Pico 2.
+- `board` in `STATUS_RESPONSE` is CircuitPython's board ID on every board but
+  the Pico 2, which stays `pico2`.
+- The flash guide says what differs from a Pico 2: which USB port to use,
+  flashing with esptool, one serial port instead of two, no automatic
+  detection. The classic ESP32 and the C3 / C6 cannot act as a USB keyboard.
+- Checked on a YD-ESP32-S3 N16R8 (CircuitPython 10.3.2, Windows 11): the USB
+  interfaces, `PING`, `STATUS`, the error answers, release reports, the
+  locked-down file and getting the drive back. Pointer movement, clicks and
+  typing have not been checked there yet. No ESP32-S2 has been tried.
+
+### Fixed — docs: getting the drive back on a locked-down board
+
+The flash guide and `boot_production.py` said that re-flashing CircuitPython
+brings the `CIRCUITPY` drive back. It does not: the `.uf2` leaves the files
+alone, so the locked-down `boot.py` stays. Start in safe mode instead: plug in,
+then right away hold `BOOTSEL` for two seconds. The troubleshooting table said
+to press reset twice for that; the Pico 2 has no reset button. The Chinese
+guide now has the locked-down section too.
+
 ### Docs — `clawtouch-skills` retired
 
 The companion repo `clawtouch-skills` was archived on 2026-11-15 and is no

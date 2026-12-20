@@ -11,7 +11,8 @@
 
 ## 你需要
 
-- 一块 **Raspberry Pi Pico 2** (RP2350 板)
+- 一块 **Raspberry Pi Pico 2** (RP2350 板)。ESP32-S3 / S2 板子也能用,
+  先看[有哪些不同](#esp32-s3--s2-板子)
 - 一根 USB-C 数据线(不是只充电的线)
 - 一台跑 Windows / macOS / Linux 的电脑
 
@@ -100,25 +101,86 @@ CIRCUITPY/
    设备管理器里看,macOS/Linux 看 `/dev/tty.usbmodem*` 或 `/dev/ttyACM*`。
 3. **PING 测试:** 跑 [`examples/ping_test.py`](../examples/ping_test.py),
    对准 **data** 端口。应该看到 `PONG received`。
+4. **`CIRCUITPY` 盘:** 这份(开发版)固件会一直露出这个 U 盘, 是有意的, 方便直接
+   改文件。不想让被控电脑看到它, 用下面的[锁定版固件](#锁定版固件不露出-u-盘)。
+
+## ESP32-S3 / S2 板子
+
+同一份固件文件也能跑在 ESP32-S3 上: 2026-12-20 用 YD-ESP32-S3 N16R8 +
+CircuitPython 10.3.2 + Windows 11 试过。ESP32-S2 的 USB 硬件和它一样, 应该也行,
+但还没试过。老款 ESP32 和 C3 / C6 不行: 芯片上没有能当键盘用的 USB 口。和 Pico 2
+不一样的地方:
+
+1. **插芯片自己的 USB 口。** 有两个 USB-C 口的板子, 是标着 `USB` 的那个。
+   另一个(标 `COM` 或 `UART`)只是串口转接, 能用来烧录, 但打字和点击不会从
+   那里出来。
+2. **刷你这块板子专用的 CircuitPython 10.x**(闪存和 PSRAM 大小要对得上), 在
+   <https://circuitpython.org/downloads> 找。这里没有 `BOOTSEL` 盘:
+   - 自带 UF2 引导的板子用 `.uf2`: 照厂家的说明打开它的盘(多半是连按两下
+     `RESET`), 把文件拖进去。
+   - 其他板子下载 `.bin`, 用 esptool 写进去, 有 `COM` / `UART` 口就插那个口。
+     板子上原有的东西会全部擦掉:
+
+     ```bash
+     pip install esptool
+     esptool --port COM5 write-flash --erase-all 0x0 adafruit-circuitpython-<板子>-<版本>.bin
+     ```
+
+     esptool 连不上时, 按住 `BOOT`, 点一下 `RESET`, 松开 `BOOT`, 再运行一次。
+     写完按一下 `RESET`。
+3. **接着做上面的第二步和第三步**, 插芯片自己的 USB 口。拷完弹出 `CIRCUITPY`,
+   再按一下 `RESET`(或者拔掉重插)。
+4. **只会多出一个串口, 它就是 data 端口。** 这两款芯片的 USB 端点不够再开一个
+   console, 所以 `boot.py` 没有开。它的编号和烧录时用的那个不一样。
+5. **串口要自己指定**: `python examples/ping_test.py COM7`、
+   `clawtouch-mcp --port COM7`。自动识别只认树莓派的 USB 厂商编号。
+6. **大多数这类板子不会闪灯。** 每秒一闪要有普通 LED, 很多板子只有一颗彩灯。
+   彩灯归 CircuitPython 用来报错: 每隔几秒红闪两下是 `code.py` 崩了, 黄闪三下是
+   进了安全模式。
+
+收不到 `PONG`? 安全模式下 `boot.py` 不运行, 那个串口是 console; 按一下 `RESET` 就
+退出来了。不是安全模式, 就看看报错内容: 把 `boot.py` 里调用 `usb_cdc.enable` 的
+那一行临时改成 `usb_cdc.enable(console=True, data=False)`, 弹出盘, 按一下 `RESET`,
+那个串口就变成 console; 用串口工具打开它, 按 `Ctrl-D` 让 `code.py` 重跑一遍。
+看完改回来。
+
+## 锁定版固件(不露出 U 盘)
+
+默认的 `boot.py` 是**开发版**: `CIRCUITPY` 盘和 REPL console 都开着, 方便调试和
+改文件。正式用起来, 一般只想让被控电脑看到键盘、鼠标和 data 串口。
+
+把 [`firmware/boot_production.py`](../firmware/boot_production.py) 拷到 `CIRCUITPY`
+盘上, **改名成 `boot.py`**(盖掉开发版那份), 弹出后拔插一次。CircuitPython 只认
+`boot.py` 这个名字, 不改名不会生效。
+
+> **注意:** 盘藏起来以后, 就不能再通过 USB 改文件了。重刷 CircuitPython 也变不
+> 回来: `.uf2` 不动盘里的文件, 这份 `boot.py` 还在。要改文件就进**安全模式**:
+> 插上板子时什么键都别按, 插好后马上按住 `BOOTSEL`(ESP32-S3 / S2 上是 `BOOT`)
+> 两秒再松开。安全模式不运行 `boot.py` 和 `code.py`, 所以 `CIRCUITPY` 盘会回来,
+> 到下次拔插为止; 没出现就拔掉再来一次。改完文件, 弹出, 拔插。
 
 ## 升级固件
 
-CircuitPython 装好后,**升级固件不用再按 BOOTSEL** —— 直接覆盖 `code.py`:
+CircuitPython 装好后,**升级固件不用再按 BOOTSEL** —— 直接覆盖 `code.py`, 它会自动
+重载。[更新日志](../CHANGELOG.md)里写着 `boot.py` 也改了的版本, 两个文件都拷,
+再弹出、拔插:
 
 ```bash
 cp firmware/code.py "$PICO/code.py"
+cp firmware/boot.py "$PICO/boot.py"   # 改过才用拷
 ```
 
-CircuitPython 检测到文件变化会自动重载。要升级 CircuitPython 本身
-(换 UF2),才需要再按 BOOTSEL。
+锁定版的板子要先进安全模式(见上一节), 拷的是 `boot_production.py`, 改名成 `boot.py`。
+
+要升级 CircuitPython 本身(换 UF2),才需要再按 BOOTSEL。
 
 ## 故障排除
 
 | 问题 | 解决 |
 |------|------|
-| 第一次没出现 `CIRCUITPY` 驱动器 | 按住 BOOTSEL 重新拔插,重刷 UF2 |
-| `boot.py` 错误导致无法启动 | 快速按两次 reset 进入安全模式,修复 `boot.py` |
+| 第一次没出现 `CIRCUITPY` 驱动器 | 按住 BOOTSEL 重新拔插,重刷 UF2(刷了[锁定版](#锁定版固件不露出-u-盘)的板子本来就不露出盘) |
+| `boot.py` 错误导致无法启动 | 进安全模式: 插上时什么键都别按, 插好后马上按住 `BOOTSEL`(ESP32-S3 / S2 上是 `BOOT`)两秒再松开, 然后修 `boot.py` |
 | USB HID 设备未被系统识别 | 确认 `boot.py` 启用了 HID 描述符;拔插一次 |
-| 串口没数据 | 确认 `usb_cdc.enable(data=True)`;确认连的是 **data** 端口不是 console |
-| LED 完全不闪 | `code.py` 有语法错误或崩了 —— 用 Thonny / `screen` / `minicom` 连到 console 端口看 traceback |
-| 只出现一个 COM 端口 | `boot.py` 没执行 —— 拔插板子 |
+| 串口没数据 | 确认 `boot.py` 是本仓库原样的那份;确认连的是 **data** 端口不是 console |
+| LED 完全不闪 | [大多数 ESP32-S3 / S2 板子](#esp32-s3--s2-板子)本来就不闪。Pico 2 上是 `code.py` 有语法错误或崩了 —— 用 Thonny / `screen` / `minicom` 连到 console 端口看 traceback |
+| 只出现一个 COM 端口 | `boot.py` 没执行 —— 拔插板子(在 [ESP32-S3 / S2](#esp32-s3--s2-板子) 上是正常的) |

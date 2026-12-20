@@ -7,7 +7,7 @@
 > opcode 是**纪元内的加法**, 永不升 epoch.
 > **不用 SemVer.** 线协议靠 epoch 标识, 不是 `major.minor.patch`. 带 SemVer 的是
 > *描述本 epoch* 的 `clawtouch-hid-protocol` Python 包(现 `1.2.0`), 以及单独的固件
-> (现 `1.2.0`)—— epoch 跟这两个包版本都不是一回事. 历史文档里写的"协议 v1.0 / v1.1"
+> (现 `1.2.1`)—— epoch 跟这两个包版本都不是一回事. 历史文档里写的"协议 v1.0 / v1.1"
 > 应理解为 epoch 1 内的 **opcode 集里程碑**(模块发布), 不是"线协议第 1.1 版".
 > **epoch 1 内的 opcode 集历史:** 基线 opcode 2026-03-15 冻结;
 > `MOUSE_BUTTON_DOWN` / `MOUSE_BUTTON_UP`(`0x13` / `0x14`)2026-05-28 累加,
@@ -75,7 +75,8 @@ Pico 2 上的 ClawTouch HID 固件之间的通信协议。传输层走 USB CDC
 ```
 
 `fw_ver` 是运行中固件的语义版本号 —— 此处数值仅为示例; 发
-`STATUS_REQUEST` 查实时值。
+`STATUS_REQUEST` 查实时值。`board` 在 Pico 2 上是 `pico2`, 其他板子是
+CircuitPython 的板子编号。
 
 **ERROR 错误码:**
 
@@ -234,3 +235,4 @@ Host (H)                  Device (D)
 | v0.1 | 2026-03-12  | 初始草案 |
 | v1.0 | 2026-03-15  | 正式冻结:新增 ERROR 代码表、超时建议、STATUS_RESPONSE 格式、最大帧长约束 |
 | 模块 1.2.0 / 固件 1.2.0 | 2026-11-14 | 累加: `MOUSE_MOVE_ABS`(`0x15`); `STATUS_RESPONSE` 可带 `"caps": ["abs"]` |
+| 固件 1.2.1 | 2026-12-20 | 不是 Pico 2 的板子, `STATUS_RESPONSE` 的 `board` 写真实板名 |

@@ -11,9 +11,9 @@ everyone's time.
   flash-guide updates for new CircuitPython versions, README
   translations (non-English).
 - **Hardware compatibility reports** — issues describing whether the
-  firmware works on other RP2350 boards (Adafruit Feather RP2350,
-  custom carriers). Include `boot.py` / `code.py` patches if needed,
-  board photos, and dmesg / device-manager output.
+  firmware works on other RP2350 or ESP32-S3 / S2 boards (Adafruit
+  Feather RP2350, custom carriers). Include `boot.py` / `code.py`
+  patches if needed, board photos, and dmesg / device-manager output.
 - **Alternative protocol-module bindings** — `clawtouch_hid_protocol`
   is the canonical Python one; we'd happily link to Rust / Go / TS
   ports from the README. Open an issue and we'll discuss the
@@ -52,11 +52,11 @@ python -m venv .venv
 .venv/bin/activate                              # or .venv\Scripts\activate on Windows
 pip install -e .
 pip install pytest
-pytest tests/ -q                                # 34 tests, ~0.1s
+pytest tests/ -q
 ```
 
-For firmware changes you'll need an actual Pico 2 + CircuitPython
-10.x — see [docs/flash-guide.md](docs/flash-guide.md).
+For firmware changes you'll need an actual board (Pico 2 or
+ESP32-S3) with CircuitPython 10.x — see [docs/flash-guide.md](docs/flash-guide.md).
 
 ## PR checklist
 
@@ -66,9 +66,9 @@ Before opening a PR:
 - [ ] Protocol-layer change? Updated **all three** sources of truth at
   once: `clawtouch_hid_protocol/protocol.py`, `firmware/code.py` (or
   parser), and `docs/protocol-v1.md`. The test suite enforces this.
-- [ ] Firmware change touching `boot.py` / `code.py`? Tested on real
-  Pico 2 hardware and noted board revision + CircuitPython version in
-  the PR description.
+- [ ] Firmware change touching `boot.py` / `code.py`? Tested on a real
+  board (Pico 2 or ESP32-S3) and noted board revision + CircuitPython
+  version in the PR description.
 - [ ] CHANGELOG.md `[Unreleased]` section has a one-line entry.
 
 ## Security

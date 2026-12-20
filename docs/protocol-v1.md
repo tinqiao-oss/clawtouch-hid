@@ -10,7 +10,7 @@
 > **Not SemVer.** The wire protocol is identified by its epoch, not a
 > `major.minor.patch`. The thing with SemVer is the `clawtouch-hid-protocol`
 > Python package that *describes* this epoch (currently `1.2.0`) — and,
-> separately, the firmware (currently `1.2.0`). Do not confuse epoch with
+> separately, the firmware (currently `1.2.1`). Do not confuse epoch with
 > either package version. Where older notes say "protocol v1.0 / v1.1",
 > read them as **opcode-set milestones** (module releases) within epoch 1,
 > not wire-protocol versions.
@@ -85,7 +85,8 @@ All multi-byte integers are little-endian.
 ```
 
 `fw_ver` is the running firmware's semantic version — the value shown is
-illustrative; query `STATUS_REQUEST` for the live value.
+illustrative; query `STATUS_REQUEST` for the live value. `board` is
+`pico2` on a Pico 2 and CircuitPython's board ID on anything else.
 
 **ERROR codes:**
 
@@ -269,3 +270,4 @@ respond to them with `ERROR / UNKNOWN_COMMAND`.
 | v0.1    | 2026-03-12  | Initial draft |
 | v1.0    | 2026-03-15  | Frozen: error code table, timeout recommendations, STATUS_RESPONSE schema, maximum frame size constraint |
 | module 1.2.0 / fw 1.2.0 | 2026-11-14 | Additive: `MOUSE_MOVE_ABS` (`0x15`); `STATUS_RESPONSE` may carry `"caps": ["abs"]` |
+| fw 1.2.1 | 2026-12-20 | `board` in `STATUS_RESPONSE` names the actual board when it is not a Pico 2 |

@@ -109,15 +109,16 @@ A complete, runnable PING example lives at [`examples/ping_test.py`](https://git
 
 | Item | Spec |
 |------|------|
-| Microcontroller | RP2350 (Raspberry Pi Pico 2 reference board) |
+| Microcontroller | RP2350 (Raspberry Pi Pico 2 reference board) or ESP32-S3 |
 | Firmware framework | CircuitPython 10.x |
 | Wire protocol | epoch 1 (frozen envelope 2026-03-15; opcodes additive) |
-| USB interfaces | HID (keyboard + mouse) + CDC (console + data) + USB mass storage (`CIRCUITPY` drive, dev firmware) |
+| USB interfaces | HID (keyboard + mouse) + CDC (console + data; data only on an ESP32-S3) + USB mass storage (`CIRCUITPY` drive, dev firmware) |
 | CDC baud rate | 115200 (data channel) |
 
 You can use any RP2350 board (e.g. a Raspberry Pi Pico 2, ~$8 from
 electronics retailers), flash this firmware, and you have a working
-ClawTouch HID device. Prefer not to flash it yourself? Pre-flashed,
+ClawTouch HID device. An ESP32-S3 board works too, with a few
+[differences](https://github.com/tinqiao-oss/clawtouch-hid/blob/master/docs/flash-guide.md#esp32-s3--s2-boards). Prefer not to flash it yourself? Pre-flashed,
 enclosed dev kits ship within China — see
 [clawtouch.cn](https://clawtouch.cn/en/open-source.html#get-hardware). The wire protocol is identical
 either way; this repository targets the hardware-level open source path.
@@ -339,6 +340,12 @@ No. A bare Raspberry Pi Pico 2 (~$8) flashed with the firmware in this
 repo is a working ClawTouch HID device. The pre-flashed dev kit bundles
 that same firmware with an enclosure and a cable — the wire protocol is
 identical.
+
+**Can I use an ESP32 instead of a Pico 2?**
+An ESP32-S3, yes: the same firmware files run on it. An ESP32-S2 has the same
+USB hardware and should work too, but has not been tried. The classic ESP32
+and the C3 / C6, no: their chips have no USB port that can act as a keyboard.
+See [what differs](https://github.com/tinqiao-oss/clawtouch-hid/blob/master/docs/flash-guide.md#esp32-s3--s2-boards).
 
 **Do I need ClawTouch's backend / account / API key?**
 No. Nothing in this repository talks to any network. The firmware speaks
