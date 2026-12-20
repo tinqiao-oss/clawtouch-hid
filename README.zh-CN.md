@@ -96,14 +96,15 @@ USB HID 驱动另一台目标机) 是同一块硬件解锁的**附加**能力, �
 
 | 项 | 规格 |
 |------|------|
-| 主控 | RP2350 (Raspberry Pi Pico 2 参考板) |
+| 主控 | RP2350 (Raspberry Pi Pico 2 参考板) 或 ESP32-S3 |
 | 固件框架 | CircuitPython 10.x |
 | 协议版本 | v1.1 (v1.0 baseline 2026-03-15 冻结) |
-| USB 接口 | HID (键盘 + 鼠标) + CDC (console + data) + USB 海量存储 (`CIRCUITPY` 盘, dev 固件) |
+| USB 接口 | HID (键盘 + 鼠标) + CDC (console + data; ESP32-S3 上只有 data) + USB 海量存储 (`CIRCUITPY` 盘, dev 固件) |
 | CDC 波特率 | 115200 (data 通道) |
 
 你可以用任意 RP2350 板 (例如 Raspberry Pi Pico 2, ¥55 左右从电子件
 零售商可买), 烧上本仓库的固件, 就是一台能用的 ClawTouch HID 设备。
+ESP32-S3 板子也能用, 有[几处不同](https://github.com/tinqiao-oss/clawtouch-hid/blob/master/docs/flash-guide.zh-CN.md#esp32-s3--s2-板子)。
 不想自己烧? 也有烧好固件、带外壳的开发者套件, 见
 [clawtouch.cn](https://clawtouch.cn/open-source.html#get-hardware); 线协议两者完全一致。本仓库聚焦硬件层的开源方案。
 
@@ -290,6 +291,11 @@ ClawTouch 不可替代的优势是**真实硬件 HID 通路**: 操作系统看�
 不用。一块裸 Raspberry Pi Pico 2(¥55 左右)刷上本仓库的固件就是一台
 能用的 ClawTouch HID 设备。烧好固件的开发者套件只是在此基础上
 加了外壳和数据线 —— 线协议完全一致。
+
+**能用 ESP32 代替 Pico 2 吗?**
+ESP32-S3 可以, 同一份固件文件直接能跑。ESP32-S2 的 USB 硬件和它一样, 应该也行,
+但还没试过。老款 ESP32 和 C3 / C6 不行: 芯片上没有能当键盘用的 USB 口。区别见
+[烧录指南](https://github.com/tinqiao-oss/clawtouch-hid/blob/master/docs/flash-guide.zh-CN.md#esp32-s3--s2-板子)。
 
 **需要 ClawTouch 后端 / 账号 / API key 吗?**
 不需要。本仓库里没有任何东西访问网络。固件通过 USB 跟宿主对话,宿主

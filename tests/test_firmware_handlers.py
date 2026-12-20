@@ -158,6 +158,21 @@ def test_panic_stop_releases_mouse_even_with_no_keys_held():
     assert mouse.release_all_calls == 1
 
 
+def test_panic_stop_releases_mouse_even_if_the_keyboard_report_fails():
+    """send_report() raises OSError once the host stops polling. Skipping the
+    mouse then would leave its button down in the next report it sends."""
+    ex, kbd, mouse = _make_executor()
+    ex.serial_out = out = _RecSerial()
+
+    def busy():
+        raise OSError("USB busy")
+
+    kbd.release_all = busy
+    ex.process_packet(HidCommand(CommandType.KEY_RELEASE, bytes([0, 0]), 9).serialize())
+    assert mouse.release_all_calls == 1
+    assert out.frames[-1].cmd_type == CommandType.ERROR
+
+
 def test_targeted_key_release_does_not_touch_mouse():
     """A non-panic KEY_RELEASE(modifiers, keycode) releases only those keys
     and must NOT release the mouse."""
@@ -173,6 +188,7 @@ def test_targeted_key_release_does_not_touch_mouse():
 import json  # noqa: E402
 import re  # noqa: E402
 
+import pytest  # noqa: E402
 from clawtouch_hid_protocol import (  # noqa: E402
     CommandType,
     ErrorCode,
@@ -247,6 +263,7 @@ def test_status_reports_abs_cap_only_when_present():
         ex.process_packet(HidCommand(CommandType.STATUS_REQUEST, b"", 1).serialize())
         info = json.loads(out.frames[-1].payload.decode("utf-8"))
         assert info["fw_ver"] == fw.FIRMWARE_VERSION
+        assert info["board"] == "pico2"  # _main() changes it on other boards only
         assert info.get("caps") == expected
 
 
@@ -282,3 +299,120 @@ def test_abs_descriptor_matches_the_handler():
     assert "report_ids=(4,)" in block and "in_report_lengths=(5,)" in block
     assert "0x26, 0xFF, 0x7F" in block  # Logical Maximum (32767)
     assert "0x75, 0x10" in block and "0x95, 0x02" in block  # 2 x 16 bits
+
+
+# ── What CircuitPython refuses and CPython accepts ──
+
+
+class _BoardBytearray(bytearray):
+    """A bytearray that refuses what CircuitPython's does (tried on a Pico 2,
+    10.1.4): an int in find(), and deleting anything."""
+
+    clear = pop = remove = insert = None
+
+    def find(self, sub, *args):
+        if isinstance(sub, int):
+            raise TypeError("can't convert 'int' object to str implicitly")
+        return super().find(sub, *args)
+
+    def __delitem__(self, key):
+        raise TypeError("'bytearray' object doesn't support item deletion")
+
+    def __getitem__(self, key):
+        got = super().__getitem__(key)
+        return _BoardBytearray(got) if isinstance(key, slice) else got
+
+
+def _frames_main_loop(chunks):
+    buf = bytearray()
+    for chunk in chunks:
+        buf = _BoardBytearray(buf + chunk)
+        frame, buf = fw.next_frame(buf)
+        while frame:
+            yield frame
+            frame, buf = fw.next_frame(buf)
+
+
+def _frames_packet_parser(chunks):
+    spec = importlib.util.spec_from_file_location(
+        "packet_parser_strict", _REPO_ROOT / "firmware" / "packet_parser.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    parser = module.PacketParser()
+    for chunk in chunks:
+        parser._buf = _BoardBytearray(parser._buf)
+        parser.feed(chunk)
+        yield from parser.iter_packets()
+    parser._buf = _BoardBytearray(b"left over")
+    parser.reset()
+    assert parser.buffer_size == 0
+
+
+@pytest.mark.parametrize("junk", [
+    b"\x00" * 6,                        # shorter than a frame
+    b"AT+CGMI\r\nprint('hi')\r\n",      # a terminal opened on the wrong port
+    b"\xaa\x01\x00\x01\xff\xff\x00",    # a HEADER with an absurd length
+    b"\x00" * 3000,
+], ids=["short", "terminal", "absurd length", "long"])
+@pytest.mark.parametrize("extract", [_frames_main_loop, _frames_packet_parser])
+def test_stray_bytes_do_not_stop_the_firmware(extract, junk):
+    """1.0.2 to 1.2.0 resynced with find(int) and del: fine under CPython,
+    TypeError on the board, and code.py ended until the next replug."""
+    ping = HidCommand(CommandType.PING, b"", 7).serialize()
+    assert list(extract([junk, ping, junk + ping])) == [ping, ping]
+
+
+def test_malformed_utf8_is_an_invalid_payload(monkeypatch):
+    monkeypatch.delattr("builtins.UnicodeDecodeError")  # CircuitPython has none
+    ex, out, _ = _make_abs_executor()
+    ex.process_packet(HidCommand(CommandType.KEY_TYPE_STRING, b"\xff\xfe", 5).serialize())
+    assert out.frames[-1].payload[0] == ErrorCode.INVALID_PAYLOAD
+
+
+# ── Which USB interfaces each boot file leaves on ──
+
+# USB IN endpoints each one takes, and how many a chip has to give out besides
+# the control one (CircuitPython 10.x mpconfigport.mk). One too many and the
+# board boots into safe mode: code.py never runs.
+_IN_ENDPOINTS = {"console": 2, "data": 2, "drive": 1, "hid": 1, "midi": 1}
+_SPARE = {"RP2350": 7, "Espressif": 4}
+
+
+@pytest.mark.parametrize("path, platform, expected", [
+    ("boot.py", "RP2350", {"console", "data", "drive", "hid", "midi"}),
+    ("boot.py", "Espressif", {"data", "drive", "hid"}),
+    ("boot_production.py", "RP2350", {"data", "hid"}),
+    ("boot_production.py", "Espressif", {"data", "hid"}),
+])
+def test_boot_leaves_on_exactly_these_interfaces(path, platform, expected, monkeypatch):
+    on = {"console": True, "data": False, "drive": True, "hid": False,
+          "midi": platform != "Espressif"}  # what CircuitPython starts with
+    hid = []
+
+    class Device:
+        KEYBOARD, MOUSE = "keyboard", "relative mouse"
+
+        def __init__(self, **kw):
+            pass
+
+    def enable_cdc(*, console=True, data=False):
+        on.update(console=console, data=data)
+
+    def enable_hid(devices):
+        on.update(hid=True)
+        hid.extend(devices)
+
+    monkeypatch.setattr(sys, "platform", platform)
+    for name, attrs in {
+        "usb_hid": {"Device": Device, "enable": enable_hid},
+        "usb_cdc": {"enable": enable_cdc},
+        "usb_midi": {"disable": lambda: on.update(midi=False)},
+        "storage": {"disable_usb_drive": lambda: on.update(drive=False)},
+    }.items():
+        monkeypatch.setitem(sys.modules, name, types.SimpleNamespace(**attrs))
+    exec((_REPO_ROOT / "firmware" / path).read_text(encoding="utf-8"), {})
+
+    left_on = {name for name, enabled in on.items() if enabled}
+    assert left_on == expected
+    assert sum(_IN_ENDPOINTS[name] for name in left_on) <= _SPARE[platform]
+    assert hid[:2] == ["keyboard", "relative mouse"] and isinstance(hid[2], Device)

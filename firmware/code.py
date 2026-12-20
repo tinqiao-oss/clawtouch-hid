@@ -1,10 +1,20 @@
 # SPDX-License-Identifier: MIT
 # SPDX-FileCopyrightText: 2026 Beijing Tinqiao Technology Co., Ltd.
-"""ClawTouch HID firmware v1.2.0 — Raspberry Pi Pico 2.
+"""ClawTouch HID firmware v1.2.1 — Raspberry Pi Pico 2, ESP32-S3 / S2.
 
 Generic HID executor: reads framed protocol packets from the USB CDC data
 channel and executes the corresponding HID action. The firmware does
 nothing on its own — all decisions live on the host.
+
+v1.2.1 (2026-12-20): stray bytes no longer stop the firmware. Since 1.0.2
+the frame resync used ``find(int)`` and ``del buf[:n]``. CPython accepts
+both and CircuitPython neither, so a few bytes of garbage on the data port
+(typing into a serial terminal opened on the wrong port is enough) ended
+the main loop until the board was replugged. Malformed UTF-8 in
+KEY_TYPE_STRING is answered with ERR_INVALID_PAYLOAD, as documented: 1.0.1
+caught ``UnicodeDecodeError``, a name CircuitPython does not have. The panic
+stop lets go of the mouse even when the keyboard report cannot be sent. Also
+runs on ESP32-S3 / S2 boards. No wire change.
 
 v1.2.0 (2026-11-14): absolute pointer. boot.py now also enables a second,
 absolute mouse (X/Y 0..32767, report ID 4) and the new opcode
@@ -55,7 +65,7 @@ All v1.0.x revisions are wire-compatible with the v1.0 protocol —
 older hosts keep working unchanged, hid_firmware_min stays at "1.0.0".
 
 Framework: CircuitPython 10.x
-Hardware:  Raspberry Pi Pico 2 (RP2350)
+Hardware:  Raspberry Pi Pico 2 (RP2350); ESP32-S3 / S2 boards
 Protocol:  ClawTouch HID Protocol v1.1 (see ../docs/protocol-v1.md)
 """
 
@@ -86,8 +96,8 @@ from adafruit_hid.mouse import Mouse
 # ════════════════════════════════════════════════════════════════════
 
 HEADER = 0xAA
-FIRMWARE_VERSION = "1.2.0"
-BOARD_NAME = "pico2"
+FIRMWARE_VERSION = "1.2.1"
+BOARD_NAME = "pico2"        # _main() puts CircuitPython's board_id here on other boards
 MAX_PAYLOAD_LEN = 1024
 
 # Command codes
@@ -324,8 +334,10 @@ class HidExecutor:
             # a button held via MOUSE_BUTTON_DOWN (drag start) must be
             # cleared here too — otherwise release-all leaves it physically
             # pressed and the documented panic stop fails to lift a drag.
-            self.keyboard.release_all()
-            self.mouse.release_all()
+            try:
+                self.keyboard.release_all()
+            finally:    # even if the keyboard report could not be sent
+                self.mouse.release_all()
         else:
             for k in self._collect_keys(modifiers, keycode):
                 self.keyboard.release(k)
@@ -339,7 +351,7 @@ class HidExecutor:
         # ERR_INVALID_PAYLOAD.
         try:
             text = payload.decode("utf-8")
-        except UnicodeDecodeError:
+        except UnicodeError:    # CircuitPython has no UnicodeDecodeError
             self._send_error(seq_id, ERR_INVALID_PAYLOAD, "utf8")
             return
         self.layout.write(text)
@@ -410,6 +422,31 @@ class HidExecutor:
             self.serial_out.write(packet)
 
 
+def next_frame(buf):
+    """Take the first complete frame off ``buf``: (frame or None, the rest).
+
+    Slices only. CircuitPython's bytearray does less than CPython's: ``find``
+    wants bytes, not an int, and nothing can be deleted from it. Either one
+    raises, and an exception here stops the firmware until it is replugged.
+    """
+    while len(buf) >= 7:
+        if buf[0] != HEADER:
+            idx = buf.find(b"\xaa")     # HEADER
+            if idx < 0:
+                return None, bytearray()
+            buf = buf[idx:]
+            continue
+        payload_len = struct.unpack_from("<H", buf, 4)[0]
+        if payload_len > MAX_PAYLOAD_LEN:
+            buf = buf[1:]               # not a frame: try the next HEADER
+            continue
+        total_len = 7 + payload_len
+        if len(buf) < total_len:
+            break
+        return bytes(buf[:total_len]), buf[total_len:]
+    return None, buf
+
+
 def find_abs_pointer(devices):
     """The absolute pointer boot.py enabled, or None.
 
@@ -445,10 +482,15 @@ def _main():
     print(" MIT · github.com/tinqiao-oss/clawtouch-hid")
     print()
 
-    # Onboard LED indicator (1Hz heartbeat once running)
+    global BOARD_NAME
+    import board
+    if board.board_id != "raspberry_pi_pico2":
+        BOARD_NAME = board.board_id
+
+    # Onboard LED indicator (1Hz heartbeat once running). Many ESP32-S3
+    # boards have only an RGB LED and no board.LED: no heartbeat there.
     try:
         import digitalio
-        import board
         led = digitalio.DigitalInOut(board.LED)
         led.direction = digitalio.Direction.OUTPUT
         led.value = True
@@ -471,39 +513,10 @@ def _main():
             incoming = serial.read(serial.in_waiting)
             if incoming:
                 buf.extend(incoming)
-
-                # Extract complete frames.
-                # Frame sync uses bytearray.find + del [:idx] instead of pop(0)
-                # in a loop: pop(0) is O(n) memmove per call. A noisy or
-                # adversarial USB stream (e.g. a long run of non-HEADER bytes)
-                # would spend CPU time linearly memmove-ing the whole buffer
-                # for each byte, stalling USB interrupt response on the Pico.
-                # find+del covers the same range in a single O(n) memmove.
-                # (round 4 fixed this in packet_parser.py; this main loop is
-                # the same-source bug that was missed there — round 5 fix.)
-                while len(buf) >= 7:
-                    if buf[0] != HEADER:
-                        idx = buf.find(HEADER)
-                        if idx < 0:
-                            buf = bytearray()
-                            break
-                        del buf[:idx]
-                        if len(buf) < 7:
-                            break
-
-                    payload_len = struct.unpack_from("<H", buf, 4)[0]
-                    if payload_len > MAX_PAYLOAD_LEN:
-                        # Skip this HEADER and resync from the next byte.
-                        del buf[:1]
-                        continue
-
-                    total_len = 7 + payload_len
-                    if len(buf) < total_len:
-                        break
-
-                    packet = bytes(buf[:total_len])
-                    buf = buf[total_len:]
+                packet, buf = next_frame(buf)
+                while packet:
                     executor.process_packet(packet)
+                    packet, buf = next_frame(buf)
 
         executor._uptime_ms = supervisor.ticks_ms()
 

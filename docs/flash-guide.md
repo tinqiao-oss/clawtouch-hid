@@ -13,7 +13,8 @@
 
 ## What you need
 
-- A **Raspberry Pi Pico 2** (RP2350 board)
+- A **Raspberry Pi Pico 2** (RP2350 board). An ESP32-S3 / S2 board works
+  too; read [what differs](#esp32-s3--s2-boards) first.
 - A USB-C data cable (not a charge-only cable)
 - A PC running Windows / macOS / Linux
 
@@ -120,6 +121,54 @@ After unplugging and replugging:
    entries), flash the production firmware instead — see
    **Production (locked-down) firmware** below.
 
+## ESP32-S3 / S2 boards
+
+The same files run on an ESP32-S3: tried on a YD-ESP32-S3 N16R8 with
+CircuitPython 10.3.2 and Windows 11 (2026-12-20). An ESP32-S2 has the same
+USB hardware and should work too, but has not been tried. The classic ESP32
+and the C3 / C6 cannot be used: their chips have no USB port that can act as
+a keyboard. What differs from the Pico 2:
+
+1. **Use the chip's own USB port.** On boards with two USB-C ports it is the
+   one marked `USB`. The other one (`COM` / `UART`) is a serial adapter: good
+   for flashing, but nothing typed or clicked ever comes out of it.
+2. **Flash the CircuitPython 10.x build made for your exact board** (flash
+   and PSRAM size matter), from <https://circuitpython.org/downloads>. There
+   is no `BOOTSEL` drive here:
+   - A board with a UF2 bootloader takes the `.uf2`. Open its drive the way
+     the maker describes, often by pressing `RESET` twice, and drag the file
+     onto it.
+   - For any other board, download the `.bin` and write it with esptool,
+     through the `COM` / `UART` port if there is one. This erases everything
+     on the board:
+
+     ```bash
+     pip install esptool
+     esptool --port COM5 write-flash --erase-all 0x0 adafruit-circuitpython-<board>-<version>.bin
+     ```
+
+     If esptool cannot connect, hold `BOOT`, tap `RESET`, let go of `BOOT`
+     and run it again. Press `RESET` once it is done.
+3. **Then Steps 2 and 3 as above**, over the chip's own USB port. Eject
+   `CIRCUITPY` and press `RESET` (or unplug and re-plug).
+4. **One serial port appears, not two, and it is the data port.** These chips
+   have too few USB endpoints for the REPL console as well, so `boot.py`
+   leaves it out. Its number is not the one you flashed through.
+5. **Name that port yourself**: `python examples/ping_test.py COM7`,
+   `clawtouch-mcp --port COM7`. Only boards with the Raspberry Pi USB vendor
+   ID are detected automatically.
+6. **Most of these boards do not blink.** The heartbeat needs a plain LED and
+   many have only an RGB one. CircuitPython uses that one to report trouble:
+   two red blinks every few seconds mean `code.py` crashed, three yellow ones
+   mean safe mode.
+
+No `PONG`? In safe mode `boot.py` does not run and the one serial port is the
+REPL console; press `RESET` to leave it. Otherwise look at the traceback:
+change the line in `boot.py` that calls `usb_cdc.enable` to
+`usb_cdc.enable(console=True, data=False)`, eject and press `RESET`. The port
+is now the console: open it in a serial terminal and press `Ctrl-D` to run
+`code.py` again. Change the line back afterwards.
+
 ## Production (locked-down) firmware
 
 The default `boot.py` is the **development** variant: it keeps the
@@ -144,29 +193,38 @@ cp boot_production.py boot.py   # or copy + rename in your file manager
 > disappear.
 >
 > **Caveat:** with the drive hidden you can no longer edit files over USB.
-> To make further changes, re-enter **BOOTSEL** and re-flash CircuitPython
-> (Step 1), which restores the editable `CIRCUITPY` drive, then re-copy the
-> firmware.
+> Re-flashing CircuitPython does not bring it back: the `.uf2` leaves your
+> files alone, this `boot.py` included. Start in **safe mode** instead: plug
+> the board in without touching a button, then right away press and hold
+> `BOOTSEL` (`BOOT` on an ESP32-S3 / S2) for two seconds and let go. Safe mode
+> skips `boot.py` and `code.py`, so the `CIRCUITPY` drive is back until the
+> next replug; if it does not show up, unplug and try again. Change the files,
+> eject and replug.
 
 ## Upgrading the firmware
 
 Once CircuitPython is on the board, **upgrading the firmware does not
-require BOOTSEL** — just overwrite `code.py`:
+require BOOTSEL** — just overwrite `code.py`; CircuitPython reloads it by
+itself. When the [changelog](../CHANGELOG.md) says `boot.py` changed as well,
+copy both, then eject and replug:
 
 ```bash
 cp firmware/code.py "$PICO/code.py"
+cp firmware/boot.py "$PICO/boot.py"   # only if it changed
 ```
 
-CircuitPython auto-reloads on file change. To upgrade CircuitPython
-itself, hold BOOTSEL again and drop a new `.uf2`.
+A locked-down board has to start in safe mode first (see above), and takes
+`boot_production.py`, renamed to `boot.py`.
+
+To upgrade CircuitPython itself, hold BOOTSEL again and drop a new `.uf2`.
 
 ## Troubleshooting
 
 | Symptom | Fix |
 |---------|-----|
-| No `CIRCUITPY` drive after first boot | Hold BOOTSEL, replug, re-flash the UF2 |
-| `boot.py` error keeps board from starting | Press the reset button twice quickly to enter safe mode, then fix `boot.py` |
+| No `CIRCUITPY` drive after first boot | Hold BOOTSEL, replug, re-flash the UF2. (A [locked-down](#production-locked-down-firmware) board hides the drive on purpose) |
+| `boot.py` error keeps board from starting | Enter safe mode: plug in without touching a button, then right away press and hold `BOOTSEL` (`BOOT` on an ESP32-S3 / S2) for two seconds. Then fix `boot.py` |
 | USB HID device not recognised by OS | Check `boot.py` enabled the HID descriptors; replug |
-| No data on the serial port | Confirm `usb_cdc.enable(data=True)` is set; verify you are using the **data** port, not the console |
-| LED never blinks | `code.py` has a syntax error or crashed — connect to the console port with Thonny / `screen` / `minicom` to see the traceback |
-| Only one COM port appears | `boot.py` did not run — replug the board |
+| No data on the serial port | Make sure `boot.py` is this repository's file, unchanged, and that you are using the **data** port, not the console |
+| LED never blinks | Normal on [most ESP32-S3 / S2 boards](#esp32-s3--s2-boards). On a Pico 2, `code.py` has a syntax error or crashed — connect to the console port with Thonny / `screen` / `minicom` to see the traceback |
+| Only one COM port appears | `boot.py` did not run — replug the board. (Normal on an [ESP32-S3 / S2](#esp32-s3--s2-boards)) |

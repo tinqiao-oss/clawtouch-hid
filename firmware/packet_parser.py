@@ -51,18 +51,17 @@ class PacketParser:
         recursion depth.
         """
         while True:
-            # Frame sync: drop bytes until HEADER. ``find`` is one
-            # memcpy regardless of how many leading garbage bytes we
-            # have, vs the old ``pop(0)`` which was O(K²) on a
-            # K-byte garbage prefix (memmove per byte).
-            sync_idx = self._buf.find(HEADER)
+            # Frame sync: drop bytes until HEADER, in one slice however
+            # much garbage precedes it. Only what CircuitPython's bytearray
+            # can do too: no find(int), no del, no clear().
+            sync_idx = self._buf.find(b"\xaa")      # HEADER
             if sync_idx < 0:
                 # No header in buffer at all — drop everything and wait
                 # for more bytes.
-                self._buf.clear()
+                self._buf = bytearray()
                 return None
             if sync_idx > 0:
-                del self._buf[:sync_idx]
+                self._buf = self._buf[sync_idx:]
 
             # Need at least header(1) + seq(2) + cmd(1) + plen(2) = 6 bytes
             if len(self._buf) < 6:
@@ -72,7 +71,7 @@ class PacketParser:
 
             if payload_len > MAX_PAYLOAD_LEN:
                 # Invalid length: drop this HEADER and resync (loop).
-                del self._buf[:1]
+                self._buf = self._buf[1:]
                 continue
 
             # Full packet = 6 byte preamble + payload + 1 byte checksum
@@ -81,12 +80,12 @@ class PacketParser:
                 return None
 
             packet = bytes(self._buf[:total_len])
-            del self._buf[:total_len]
+            self._buf = self._buf[total_len:]
             return packet
 
     def reset(self):
         """Clear the buffer."""
-        self._buf.clear()
+        self._buf = bytearray()
 
     @property
     def buffer_size(self) -> int:
