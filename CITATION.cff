@@ -2,10 +2,9 @@ cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
 title: clawtouch-hid
 abstract: >-
-  Open USB-CDC HID firmware and a byte-level frozen wire protocol for the
-  ClawTouch hardware: a Raspberry Pi Pico 2 that turns framed serial commands
-  into standard USB HID keyboard and mouse reports. Includes the canonical
-  clawtouch-hid-protocol Python package.
+  Open firmware for Raspberry Pi Pico 2 or ESP32-S3 that turns USB CDC
+  commands into standard USB HID keyboard and mouse reports. Includes the
+  wire protocol and the clawtouch-hid-protocol Python package.
 type: software
 authors:
   - name: "Beijing Tinqiao Technology Co., Ltd."
@@ -19,4 +18,5 @@ keywords:
   - CircuitPython
   - wire-protocol
   - RP2350
+  - ESP32-S3
   - automation

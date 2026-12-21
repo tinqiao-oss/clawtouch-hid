@@ -2,9 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Beijing Tinqiao Technology Co., Ltd.
 """End-to-end drag smoke test for protocol v1.1.
 
-Verifies the new MOUSE_BUTTON_DOWN (0x13) / MOUSE_BUTTON_UP (0x14)
-opcodes on real hardware by composing a one-second drag from the
-current cursor position 400 px to the right.
+Tests MOUSE_BUTTON_DOWN (0x13) and MOUSE_BUTTON_UP (0x14) on real
+hardware with 40 relative moves to the right over about one second.
 
 Usage:
     pip install clawtouch-hid-protocol pyserial
@@ -13,13 +12,13 @@ Usage:
     python drag_test.py /dev/ttyACM1    # explicit port (Linux/macOS)
 
 Expected behaviour on success:
-    1. The mouse cursor on the host machine moves 400 px to the right.
+    1. The cursor moves right. Pointer settings affect the distance.
     2. While it moves, the LEFT button is held down — so any selectable
        text under the path gets selected, or an icon gets dragged.
     3. The button releases at the end.
-    4. Three ACK frames return in <100 ms each.
+    4. The board acknowledges the press, 40 moves and two releases.
 
-If you see "Test failed: ERR_UNKNOWN_COMMAND" instead, the Pico is
+If the board does not recognise the button commands, the Pico may be
 running pre-v1.1 firmware (1.0.x) — flash firmware/code.py from
 this repo (v1.1.0+) and try again.
 
@@ -35,7 +34,7 @@ import time
 
 # Reuse port auto-detect from ping_test for consistency.
 sys.path.insert(0, str(__import__("pathlib").Path(__file__).parent))
-from ping_test import auto_detect_port  # noqa: E402
+from ping_test import auto_detect_port, read_frame  # noqa: E402
 
 import serial  # pip install pyserial  # noqa: E402
 
@@ -49,20 +48,25 @@ from clawtouch_hid_protocol import (  # noqa: E402
 )
 
 
-def _send_and_expect_ack(ser: serial.Serial, frame: bytes, label: str) -> None:
-    """Write one framed packet, read one ACK frame, verify cmd_type==ACK."""
+def _send_and_expect_ack(ser: serial.Serial, cmd: HidCommand, label: str,
+                         *, quiet: bool = False) -> None:
+    """Write one framed packet, read its reply frame, verify it is the ACK
+    to this request."""
     t0 = time.perf_counter()
-    ser.write(frame)
+    ser.write(cmd.serialize())
     ser.flush()
-    # Header (1) + seq (2) + cmd (1) + plen (2) + payload (0 for ACK) + csum (1) = 7 bytes.
-    resp_bytes = ser.read(7)
+    resp = read_frame(ser)
     dt_ms = (time.perf_counter() - t0) * 1000
-    if len(resp_bytes) < 7:
+    if resp is None:
         raise RuntimeError(
-            f"{label}: short frame ({len(resp_bytes)} bytes in {dt_ms:.1f} ms) — "
+            f"{label}: no complete reply in {dt_ms:.1f} ms — "
             "firmware may be unresponsive or not running v1.1"
         )
-    resp = HidCommand.deserialize(resp_bytes)
+    if resp.seq_id != cmd.seq_id:
+        raise RuntimeError(
+            f"{label}: reply to another request (seq {resp.seq_id}, "
+            f"expected {cmd.seq_id})"
+        )
     if resp.cmd_type == CommandType.ERROR:
         err_code = resp.payload[0] if resp.payload else 0
         err_msg = resp.payload[1:].decode("utf-8", "replace") if len(resp.payload) > 1 else ""
@@ -79,7 +83,19 @@ def _send_and_expect_ack(ser: serial.Serial, frame: bytes, label: str) -> None:
             f"{label}: expected ACK (0xFE), got {resp.cmd_type.name} "
             f"(0x{int(resp.cmd_type):02x})"
         )
-    print(f"  {label:18s} ACK in {dt_ms:.1f} ms")
+    if not quiet:
+        print(f"  {label:18s} ACK in {dt_ms:.1f} ms")
+
+
+def _release_quietly(ser: serial.Serial) -> None:
+    """Best effort after a failure: the button must not stay down. The UP
+    goes out first and its reply is not waited for."""
+    try:
+        ser.write(build_mouse_button_up(MouseButton.LEFT, seq_id=99).serialize())
+        ser.flush()
+    except Exception as e:
+        print(f"Could not send the release ({e}): the left button may still "
+              "be down. Unplug the board to let go of it.", file=sys.stderr)
 
 
 def run_drag(port: str) -> None:
@@ -89,54 +105,51 @@ def run_drag(port: str) -> None:
         time.sleep(0.2)
         ser.reset_input_buffer()
 
-        print("Performing 400 px rightward drag with LEFT button held ...")
+        print("Performing rightward drag with LEFT button held ...")
 
-        # Step 1: press LEFT button (no release).
-        _send_and_expect_ack(
-            ser,
-            build_mouse_button_down(MouseButton.LEFT, seq_id=1).serialize(),
-            "BUTTON_DOWN",
-        )
-
-        # Step 2: glide the cursor over ~1 s in 40 small relative moves
-        # (10 px each). 25 ms per step keeps host event handlers
-        # comfortably ahead of any debounce while the button is held.
         STEPS = 40
         STEP_PX = 10
         STEP_INTERVAL_S = 0.025
-        for i in range(STEPS):
-            ser.write(build_mouse_move(STEP_PX, 0, relative=True, seq_id=10 + i).serialize())
-            ser.flush()
-            # Drain the ACK; ignore the round-trip for these intermediate
-            # moves to keep the path smooth.
-            ser.read(7)
-            time.sleep(STEP_INTERVAL_S)
-        print(f"  {'MOUSE_MOVE x' + str(STEPS):18s} sent ({STEPS} × {STEP_PX} px = {STEPS * STEP_PX} px)")
+        try:
+            # Step 1: press LEFT button (no release). Inside the try: a
+            # press whose ACK was lost may still have gone out.
+            _send_and_expect_ack(
+                ser, build_mouse_button_down(MouseButton.LEFT, seq_id=1),
+                "BUTTON_DOWN",
+            )
+            # Step 2: glide the cursor over ~1 s in 40 small relative moves
+            # (10 px each). 25 ms per step keeps host event handlers
+            # comfortably ahead of any debounce while the button is held.
+            for i in range(STEPS):
+                _send_and_expect_ack(
+                    ser,
+                    build_mouse_move(STEP_PX, 0, relative=True, seq_id=10 + i),
+                    f"MOUSE_MOVE {i + 1}", quiet=True,
+                )
+                time.sleep(STEP_INTERVAL_S)
+            print(f"  {'MOUSE_MOVE x' + str(STEPS):18s} ACKed ({STEPS} × {STEP_PX} px = {STEPS * STEP_PX} relative units)")
 
-        # The intermediate moves above drain only 7 bytes per ACK; if the
-        # firmware returned a longer ERROR frame for any of them the input
-        # buffer could be misaligned. Resync before the framed release.
-        ser.reset_input_buffer()
-
-        # Step 3: release LEFT button.
-        _send_and_expect_ack(
-            ser,
-            build_mouse_button_up(MouseButton.LEFT, seq_id=100).serialize(),
-            "BUTTON_UP",
-        )
+            # Step 3: release LEFT button.
+            _send_and_expect_ack(
+                ser, build_mouse_button_up(MouseButton.LEFT, seq_id=100), "BUTTON_UP",
+            )
+        except BaseException:
+            # A failed reply, a serial error or Ctrl+C before the release was
+            # confirmed: one more UP (a button already up stays up).
+            _release_quietly(ser)
+            raise
 
         # Step 4: idempotent release — verify firmware accepts a second
         # BUTTON_UP without erroring (a non-held button release is a no-op).
         _send_and_expect_ack(
-            ser,
-            build_mouse_button_up(MouseButton.LEFT, seq_id=101).serialize(),
+            ser, build_mouse_button_up(MouseButton.LEFT, seq_id=101),
             "BUTTON_UP (2nd)",
         )
 
     print("\nDrag complete. On the host, look for:")
-    print("  - text selection extending ~400 px to the right of where")
+    print("  - text selection extending to the right of where")
     print("    the cursor was when you started this script, OR")
-    print("  - an icon / window dragged 400 px to the right of its origin.")
+    print("  - an icon / window dragged to the right of its origin.")
     print("\nIf nothing visible happened, the host probably wasn't focused")
     print("on a drag-aware surface — try again with a text editor focused.")
 
@@ -146,7 +159,7 @@ def main() -> int:
     if port is None:
         port = auto_detect_port()
     if port is None:
-        print("ERROR: no Pico HID port detected.", file=sys.stderr)
+        print("ERROR: no Pico HID data port found.", file=sys.stderr)
         print("  Plug the Pico in via USB, or pass the port explicitly:", file=sys.stderr)
         print("    python drag_test.py COM7              # Windows", file=sys.stderr)
         print("    python drag_test.py /dev/ttyACM1      # Linux/macOS", file=sys.stderr)
@@ -159,8 +172,9 @@ def main() -> int:
     except serial.SerialException as e:
         print(f"\nSerial error on {port}: {e}", file=sys.stderr)
         print("  Possible causes:", file=sys.stderr)
-        print("  - Port held by another process (close Arduino IDE / ClawTouch).", file=sys.stderr)
-        print("  - Wrong port: try the higher-numbered CDC channel (data, not console).", file=sys.stderr)
+        print("  - Port held by another process (close Arduino IDE, a serial monitor or", file=sys.stderr)
+        print("    an MCP client using the board).", file=sys.stderr)
+        print("  - Wrong port: the board has two; pass the data one, not the console.", file=sys.stderr)
         return 3
     return 0
 

@@ -11,6 +11,19 @@ separately on each release.
 
 ## [Unreleased]
 
+### Fixed — the examples picked the console port
+
+`examples/ping_test.py` (step 3 of the flash guide) and `examples/drag_test.py`
+took the board's highest-numbered port as the data port. Windows hands out COM
+numbers from whatever is free, so the console can get the higher one (measured:
+COM76 data, COM77 console), and the board looked dead. Both now go by the USB
+interface number, as clawtouch-mcp does.
+
+`drag_test.py` also left the button held when a reply failed or Ctrl+C came
+before the release; it now sends one more release. Both scripts read each reply
+by its length (an ERROR frame is longer than an ACK) and check that it answers
+its request.
+
 ### Fixed — stray bytes on the data port stopped the firmware (firmware 1.2.1)
 
 One stray byte ahead of a command was enough: the main loop ended with a
